@@ -1,0 +1,33 @@
+[
+  {
+    "id": "hero-link",
+    "page": 1,
+    "type": "link",
+    "x": 0.62,
+    "y": 0.72,
+    "w": 0.3,
+    "h": 0.07,
+    "href": "https://example.com/signup"
+  },
+  {
+    "id": "cta-block",
+    "page": 2,
+    "type": "text",
+    "x": 0.08,
+    "y": 0.12,
+    "w": 0.42,
+    "h": 0.12,
+    "text": "Summer collection drop",
+    "align": "left"
+  },
+  {
+    "id": "gallery-thumb",
+    "page": 3,
+    "type": "image",
+    "x": 0.5,
+    "y": 0.18,
+    "w": 0.35,
+    "h": 0.25,
+    "imageSrc": "https://placehold.co/400x220/22d3ee/0f172a.webp?text=Overlay+Img"
+  }
+]

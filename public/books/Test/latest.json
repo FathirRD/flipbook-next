@@ -1,0 +1,9 @@
+{
+  "slug": "test",
+  "title": "Test",
+  "version": "vmkcf9up4",
+  "manifest": "/books/test/vmkcf9up4/manifest.json",
+  "overlays": "/books/test/vmkcf9up4/overlays.json",
+  "thumb": "/books/test/vmkcf9up4/thumb.webp",
+  "pageCount": 3
+}

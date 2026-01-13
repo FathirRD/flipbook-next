@@ -1,0 +1,37 @@
+{
+  "slug": "demo-magazine",
+  "title": "Demo Magazine",
+  "version": "v1",
+  "pageCount": 3,
+  "pageWidth": 1200,
+  "pageHeight": 1600,
+  "createdAt": "2026-01-13T00:00:00.000Z",
+  "thumb": "/books/demo-magazine/v1/thumb.webp",
+  "pages": [
+    {
+      "index": 1,
+      "src": "/books/demo-magazine/v1/pages/page-0001.webp",
+      "thumb": "/books/demo-magazine/v1/pages/page-0001.webp",
+      "width": 1200,
+      "height": 1600
+    },
+    {
+      "index": 2,
+      "src": "/books/demo-magazine/v1/pages/page-0002.webp",
+      "thumb": "/books/demo-magazine/v1/pages/page-0002.webp",
+      "width": 1200,
+      "height": 1600
+    },
+    {
+      "index": 3,
+      "src": "/books/demo-magazine/v1/pages/page-0003.webp",
+      "thumb": "/books/demo-magazine/v1/pages/page-0003.webp",
+      "width": 1200,
+      "height": 1600
+    }
+  ],
+  "toc": [
+    { "id": "cover", "label": "Cover", "page": 1 },
+    { "id": "middle", "label": "Feature", "page": 2 }
+  ]
+}

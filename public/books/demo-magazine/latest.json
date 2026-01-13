@@ -1,0 +1,9 @@
+{
+  "slug": "demo-magazine",
+  "title": "Demo Magazine",
+  "version": "v1",
+  "manifest": "/books/demo-magazine/v1/manifest.json",
+  "overlays": "/books/demo-magazine/v1/overlays.json",
+  "thumb": "/books/demo-magazine/v1/thumb.webp",
+  "pageCount": 3
+}

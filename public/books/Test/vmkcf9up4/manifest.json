@@ -1,0 +1,34 @@
+{
+  "slug": "test",
+  "title": "Test",
+  "version": "vmkcf9up4",
+  "pageCount": 3,
+  "pageWidth": 1200,
+  "pageHeight": 1600,
+  "createdAt": "2026-01-13T10:01:52.345Z",
+  "thumb": "/books/test/vmkcf9up4/thumb.webp",
+  "pages": [
+    {
+      "index": 1,
+      "src": "/books/test/vmkcf9up4/pages/page-0001.webp",
+      "thumb": "/books/test/vmkcf9up4/pages/page-0001.webp",
+      "width": 1200,
+      "height": 1600
+    },
+    {
+      "index": 2,
+      "src": "/books/test/vmkcf9up4/pages/page-0002.webp",
+      "thumb": "/books/test/vmkcf9up4/pages/page-0002.webp",
+      "width": 1200,
+      "height": 1600
+    },
+    {
+      "index": 3,
+      "src": "/books/test/vmkcf9up4/pages/page-0003.webp",
+      "thumb": "/books/test/vmkcf9up4/pages/page-0003.webp",
+      "width": 1200,
+      "height": 1600
+    }
+  ],
+  "toc": []
+}

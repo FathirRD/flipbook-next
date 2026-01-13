@@ -1,0 +1,86 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  role      String   @default("admin")
+  createdAt DateTime @default(now())
+  books     Book[]
+}
+
+model Book {
+  id        String        @id @default(cuid())
+  title     String
+  slug      String        @unique
+  status    String        @default("draft")
+  settings  String?
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  versions  BookVersion[]
+  overlays  Overlay[]
+  toc       TocItem[]
+  auditLogs AuditLog[]
+  ownerId   String?
+  owner     User?         @relation(fields: [ownerId], references: [id])
+}
+
+model BookVersion {
+  id             String     @id @default(cuid())
+  bookId         String
+  version        String
+  manifestUrl    String
+  overlaysUrl    String
+  thumbUrl       String
+  assetsBaseUrl  String
+  pageCount      Int
+  pageWidth      Int
+  pageHeight     Int
+  isLatest       Boolean    @default(false)
+  createdAt      DateTime   @default(now())
+  book           Book       @relation(fields: [bookId], references: [id])
+}
+
+model Overlay {
+  id        String      @id @default(cuid())
+  bookId    String
+  version   String
+  page      Int
+  type      String
+  x         Float
+  y         Float
+  w         Float
+  h         Float
+  href      String?
+  text      String?
+  imageSrc  String?
+  createdAt DateTime    @default(now())
+  book      Book        @relation(fields: [bookId], references: [id])
+}
+
+model TocItem {
+  id        String    @id @default(cuid())
+  bookId    String
+  version   String
+  label     String
+  page      Int
+  createdAt DateTime @default(now())
+  book      Book      @relation(fields: [bookId], references: [id])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  bookId    String?
+  action    String
+  actor     String
+  data      String?
+  createdAt DateTime @default(now())
+  book      Book?    @relation(fields: [bookId], references: [id])
+}
