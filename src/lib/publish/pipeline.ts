@@ -92,7 +92,7 @@ async function extractLinkOverlays(pdfPath: string) {
     // pdfjs-dist legacy build rejects Buffer; convert to Uint8Array explicitly
     const data = new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength)
 
-    const doc = await pdfjs.getDocument({ data, disableWorker: true }).promise
+    const doc = await pdfjs.getDocument({ data }).promise
     pageCount = doc.numPages
     for (let i = 1; i <= doc.numPages; i++) {
       const page = await doc.getPage(i)
