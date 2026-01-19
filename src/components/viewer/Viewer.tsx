@@ -6,6 +6,8 @@ import { loadViewerData } from '@/modules/viewer/loader'
 import { FitMode } from '@/modules/viewer/types'
 import { computeFitScale, clampPage } from '@/modules/viewer/utils'
 import { preloadImage, useElementSize, useFullscreen } from '@/modules/viewer/hooks'
+import { FlipBookView, FlipBookHandle } from './FlipBookView'
+import { OverlayElement } from '@/modules/overlays/types'
 
 type ViewerProps = {
   slug: string
@@ -24,17 +26,23 @@ export default function Viewer({ slug }: ViewerProps) {
   const [page, setPage] = useState(1)
   const [pendingPage, setPendingPage] = useState('1')
   const [thumbsOpen, setThumbsOpen] = useState(true)
+  const [viewMode, setViewMode] = useState<'reader' | 'flip'>('reader')
+  const [activeOverlay, setActiveOverlay] = useState<OverlayElement | null>(null)
   const searchParams = useSearchParams()
   const pathname = usePathname()
   const router = useRouter()
   const { ref: stageRef, size: stageSize } = useElementSize<HTMLDivElement>()
   const viewerRef = useRef<HTMLDivElement>(null)
   const { isFullscreen, enter, exit } = useFullscreen(viewerRef)
+  const flipRef = useRef<FlipBookHandle>(null)
 
   useEffect(() => {
     let active = true
     setLoading(true)
     setError(null)
+    const desiredMode = searchParams.get('mode') === 'flip' ? 'flip' : 'reader'
+    setViewMode(desiredMode)
+
     loadViewerData(slug)
       .then((payload) => {
         if (!active) return
@@ -61,8 +69,13 @@ export default function Viewer({ slug }: ViewerProps) {
     if (!data || !pathname) return
     const params = new URLSearchParams(searchParams.toString())
     params.set('page', String(page))
+    if (viewMode === 'flip') {
+      params.set('mode', 'flip')
+    } else {
+      params.delete('mode')
+    }
     router.replace(`${pathname}?${params.toString()}`)
-  }, [page, data, pathname, router, searchParams])
+  }, [page, viewMode, data, pathname, router, searchParams])
 
   useEffect(() => {
     if (!data) return
@@ -110,6 +123,9 @@ export default function Viewer({ slug }: ViewerProps) {
     const bounded = clampPage(next, manifest.pageCount)
     setPage(bounded)
     setPendingPage(String(bounded))
+    if (viewMode === 'flip') {
+      flipRef.current?.turnToPage(bounded)
+    }
   }
 
   const handlePageSubmit = () => gotoPage(Number(pendingPage))
@@ -121,6 +137,34 @@ export default function Viewer({ slug }: ViewerProps) {
   if (!data || !manifest) return <div className="panel">No book data.</div>
 
   const currentPage = manifest.pages[page - 1]
+  const renderOverlayButton = (ov: OverlayElement, renderedWidth: number, renderedHeight: number) => {
+    const left = ov.x * renderedWidth
+    const top = ov.y * renderedHeight
+    const width = ov.w * renderedWidth
+    const height = ov.h * renderedHeight
+    return (
+      <button
+        key={ov.id}
+        type="button"
+        className={`overlay ${ov.type}`}
+        style={{
+          left,
+          top,
+          width,
+          height,
+        }}
+        onClick={() => setActiveOverlay(ov)}
+      >
+        {ov.type === 'text' ? (
+          <div className="overlay-text">{ov.title ?? ov.text ?? 'Text'}</div>
+        ) : ov.type === 'image' ? (
+          <div className="overlay-link">Image</div>
+        ) : (
+          <div className="overlay-link">Link</div>
+        )}
+      </button>
+    )
+  }
 
   return (
     <div className="viewer" ref={viewerRef}>
@@ -132,6 +176,12 @@ export default function Viewer({ slug }: ViewerProps) {
           <div className="text-lg font-semibold">{manifest.title}</div>
         </div>
         <div className="viewer-actions">
+          <button className="btn" type="button" onClick={() => setViewMode('reader')} aria-label="Reader mode" data-active={viewMode === 'reader'}>
+            Reader
+          </button>
+          <button className="btn" type="button" onClick={() => setViewMode('flip')} aria-label="Flip mode" data-active={viewMode === 'flip'}>
+            Flip
+          </button>
           <button className="btn" type="button" onClick={() => onFit('page')} aria-label="Fit page" data-active={fitMode === 'page'}>
             Fit Page
           </button>
@@ -148,7 +198,13 @@ export default function Viewer({ slug }: ViewerProps) {
             +
           </button>
           <div className="text-sm text-slate-300 min-w-[64px] text-center">{(scale * 100).toFixed(0)}%</div>
-          <button className="btn" type="button" onClick={() => gotoPage(page - 1)} aria-label="Previous page" disabled={page === 1}>
+          <button
+            className="btn"
+            type="button"
+            onClick={() => (viewMode === 'flip' ? flipRef.current?.flipPrev() : gotoPage(page - 1))}
+            aria-label="Previous page"
+            disabled={page === 1}
+          >
             ◀
           </button>
           <div className="viewer-page-input">
@@ -164,7 +220,13 @@ export default function Viewer({ slug }: ViewerProps) {
             />
             <span className="text-sm text-slate-400">/ {manifest.pageCount}</span>
           </div>
-          <button className="btn" type="button" onClick={() => gotoPage(page + 1)} aria-label="Next page" disabled={page === manifest.pageCount}>
+          <button
+            className="btn"
+            type="button"
+            onClick={() => (viewMode === 'flip' ? flipRef.current?.flipNext() : gotoPage(page + 1))}
+            aria-label="Next page"
+            disabled={page === manifest.pageCount}
+          >
             ▶
           </button>
           <button className="btn" type="button" onClick={() => setThumbsOpen((v) => !v)} aria-label="Toggle thumbnails">
@@ -192,68 +254,68 @@ export default function Viewer({ slug }: ViewerProps) {
         )}
 
         <div className="viewer-stage panel" ref={stageRef}>
-          <div
-            className="page-wrapper"
-            style={{
-              width: rendered.width,
-              height: rendered.height,
-            }}
-          >
-            <img
-              key={currentPage.src}
-              src={currentPage.src}
-              alt={`Page ${page}`}
-              style={{ width: '100%', height: '100%', objectFit: 'contain', borderRadius: 12 }}
-            />
-            <div className="overlay-layer">
-              {overlays.map((ov) => {
-                const left = ov.x * rendered.width
-                const top = ov.y * rendered.height
-                const width = ov.w * rendered.width
-                const height = ov.h * rendered.height
-                const content =
-                  ov.type === 'text' ? (
-                    <div className="overlay-text">{ov.text}</div>
-                  ) : ov.type === 'image' ? (
-                    <img src={ov.imageSrc} alt="overlay" />
-                  ) : (
-                    <div className="overlay-link">Link</div>
-                  )
-
-                if (ov.type === 'link' && ov.href) {
-                  return (
-                    <a
-                      key={ov.id}
-                      href={ov.href}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="overlay link"
-                      style={{ left, top, width, height }}
-                    >
-                      {content}
-                    </a>
-                  )
+          {viewMode === 'flip' ? (
+            <FlipBookView
+              ref={flipRef}
+              pages={manifest.pages}
+              overlays={data.overlays}
+              page={page}
+              pageWidth={manifest.pageWidth}
+              pageHeight={manifest.pageHeight}
+              onSelectOverlay={(ov) => setActiveOverlay(ov)}
+              onPageChange={(p) => {
+                if (p !== page) {
+                  setPage(p)
+                  setPendingPage(String(p))
                 }
-
-                return (
-                  <div
-                    key={ov.id}
-                    className={`overlay ${ov.type}`}
-                    style={{
-                      left,
-                      top,
-                      width,
-                      height,
-                    }}
-                  >
-                    {content}
-                  </div>
-                )
-              })}
+              }}
+            />
+          ) : (
+            <div
+              className="page-wrapper"
+              style={{
+                width: rendered.width,
+                height: rendered.height,
+              }}
+            >
+              <img
+                key={currentPage.src}
+                src={currentPage.src}
+                alt={`Page ${page}`}
+                style={{ width: '100%', height: '100%', objectFit: 'contain', borderRadius: 12 }}
+              />
+              <div className="overlay-layer">{overlays.map((ov) => renderOverlayButton(ov, rendered.width, rendered.height))}</div>
             </div>
-          </div>
+          )}
         </div>
       </div>
+      {activeOverlay && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/60">
+          <div className="panel max-w-lg w-full space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="text-lg font-semibold capitalize">{activeOverlay.type}</div>
+              <button className="btn" type="button" onClick={() => setActiveOverlay(null)}>
+                Close
+              </button>
+            </div>
+            {activeOverlay.title && <div className="text-slate-100 font-semibold">{activeOverlay.title}</div>}
+            {(activeOverlay.body || activeOverlay.text) && (
+              <div className="text-slate-300 whitespace-pre-wrap">{activeOverlay.body ?? activeOverlay.text}</div>
+            )}
+            {activeOverlay.type === 'image' && activeOverlay.imageSrc && (
+              <img src={activeOverlay.imageSrc} alt="overlay" className="rounded-lg max-h-[360px] object-contain" />
+            )}
+            {activeOverlay.type === 'link' && activeOverlay.href && (
+              <div className="flex items-center justify-between">
+                <div className="text-slate-300 break-all">{activeOverlay.href}</div>
+                <a className="btn" href={activeOverlay.href} target="_blank" rel="noreferrer">
+                  Open
+                </a>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

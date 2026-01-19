@@ -18,6 +18,7 @@ Next.js App Router + Tailwind + Prisma (SQLite) with a static-first viewer. Admi
 - `src/app/admin/books/*` → admin list/create/edit + publish form (uploads PDF to `/api/publish`)
 - `src/app/api/publish/route.ts` + `src/lib/publish/pipeline.ts` → pdftoppm → png → cwebp; pdfjs-dist for link overlays; writes manifest/overlays/latest.json and updates Prisma
 - `prisma/schema.prisma` → users, books, book_versions, overlays, toc, audit_logs
+- Overlays: `/admin/books/[id]?tab=overlays` lets you draw hotspots on pages (uses latest manifest), stores them in `overlayAdmin`, merges with PDF link annotations on publish into `overlays.json`.
 
 ## Publish contract / caching
 

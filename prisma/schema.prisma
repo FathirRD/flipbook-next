@@ -26,6 +26,8 @@ model Book {
   updatedAt DateTime       @updatedAt
   versions  BookVersion[]
   overlays  Overlay[]
+  overlaysAdmin OverlayAdmin[]
+  media     Media[]
   toc       TocItem[]
   auditLogs AuditLog[]
   ownerId   String?
@@ -63,6 +65,34 @@ model Overlay {
   imageSrc  String?
   createdAt DateTime    @default(now())
   book      Book        @relation(fields: [bookId], references: [id])
+}
+
+model OverlayAdmin {
+  id        String   @id @default(cuid())
+  bookId    String
+  page      Int
+  x         Float
+  y         Float
+  w         Float
+  h         Float
+  type      String
+  payload   String?
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  book      Book     @relation(fields: [bookId], references: [id])
+
+  @@map("overlays_admin")
+}
+
+model Media {
+  id        String   @id @default(cuid())
+  bookId    String
+  url       String
+  createdAt DateTime @default(now())
+  book      Book     @relation(fields: [bookId], references: [id])
+
+  @@map("media")
 }
 
 model TocItem {

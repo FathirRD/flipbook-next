@@ -12,8 +12,13 @@ export type OverlayElement = NormalizedBox & {
   rotation?: number
   href?: string
   text?: string
+  title?: string
+  body?: string
   color?: string
   background?: string
   align?: 'left' | 'center' | 'right'
   imageSrc?: string
+  payload?: Record<string, unknown>
+  source?: 'pdf' | 'admin'
+  enabled?: boolean
 }

@@ -116,6 +116,7 @@ async function extractLinkOverlays(pdfPath: string) {
           w,
           h,
           href: ann.url ?? undefined,
+          source: 'pdf',
         })
       })
     }
@@ -124,6 +125,29 @@ async function extractLinkOverlays(pdfPath: string) {
   }
 
   return { overlays, pageWidth, pageHeight, pageCount }
+}
+
+async function getAdminOverlays(bookId: string) {
+  const records = await prisma.overlayAdmin.findMany({ where: { bookId, enabled: true } })
+  return records.map((ov) => {
+    const payload = ov.payload ? JSON.parse(ov.payload) : {}
+    return {
+      id: ov.id,
+      page: ov.page,
+      type: ov.type as OverlayElement['type'],
+      x: ov.x,
+      y: ov.y,
+      w: ov.w,
+      h: ov.h,
+      href: payload.href,
+      title: payload.title,
+      body: payload.body,
+      text: payload.body,
+      imageSrc: payload.imageSrc,
+      payload,
+      source: 'admin' as const,
+    } satisfies OverlayElement
+  })
 }
 
 export async function publishPdfToStatic(book: Book, file: File) {
@@ -136,7 +160,8 @@ export async function publishPdfToStatic(book: Book, file: File) {
   const pdfBuffer = Buffer.from(await file.arrayBuffer())
   await fs.writeFile(tmpPdf, pdfBuffer)
 
-  const { overlays, pageWidth, pageHeight, pageCount } = await extractLinkOverlays(tmpPdf)
+  const { overlays: pdfOverlays, pageWidth, pageHeight } = await extractLinkOverlays(tmpPdf)
+  const adminOverlays = await getAdminOverlays(book.id)
   const renderResult = await renderPages(tmpPdf, versionDir, book.slug, version)
 
   const manifest: BookManifest = {
@@ -155,7 +180,8 @@ export async function publishPdfToStatic(book: Book, file: File) {
   const manifestPath = path.join(versionDir, 'manifest.json')
   const overlaysPath = path.join(versionDir, 'overlays.json')
   await fs.writeFile(manifestPath, JSON.stringify(manifest, null, 2))
-  await fs.writeFile(overlaysPath, JSON.stringify(overlays, null, 2))
+  const overlayCombined: OverlayElement[] = [...pdfOverlays, ...adminOverlays]
+  await fs.writeFile(overlaysPath, JSON.stringify(overlayCombined, null, 2))
 
   const latestDescriptor = {
     slug: book.slug,
