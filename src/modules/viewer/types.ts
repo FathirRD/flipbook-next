@@ -8,6 +8,7 @@ export type ViewerData = {
   manifest: BookManifest
   overlays: OverlayElement[]
   latestVersion: string
+  defaultMode?: 'reader' | 'flip'
 }
 
 export type ViewerControlsState = {

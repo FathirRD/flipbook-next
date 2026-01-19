@@ -187,7 +187,7 @@ export default function OverlayEditor({ bookId, slug, version, pages }: Props) {
             Save overlays
           </button>
         </div>
-        {loading && <div className="text-sm text-slate-400">Loading existing overlays…</div>}
+        {loading && <div className="text-sm text-slate-400">Loading existing overlays...</div>}
         <div
           ref={containerRef}
           className="relative overflow-hidden rounded-xl border border-slate-800 bg-slate-900"

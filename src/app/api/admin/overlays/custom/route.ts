@@ -18,6 +18,7 @@ export async function POST(req: NextRequest) {
   const dir = path.join(process.cwd(), 'public', 'books', body.slug, body.version)
   await fs.mkdir(dir, { recursive: true })
   const dest = path.join(dir, 'overlays.custom.json')
-  await fs.writeFile(dest, JSON.stringify(body.overlays, null, 2))
+  const withSource = body.overlays.map((ov) => ({ ...ov, source: ov.source ?? 'custom' }))
+  await fs.writeFile(dest, JSON.stringify(withSource, null, 2))
   return NextResponse.json({ ok: true })
 }

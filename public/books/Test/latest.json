@@ -1,9 +1,9 @@
 {
   "slug": "test",
   "title": "Test",
-  "version": "vmkks2lv1",
-  "manifest": "/books/test/vmkks2lv1/manifest.json",
-  "overlays": "/books/test/vmkks2lv1/overlays.json",
-  "thumb": "/books/test/vmkks2lv1/thumb.webp",
-  "pageCount": 5
+  "version": "vmkkyadpw",
+  "manifest": "/books/test/vmkkyadpw/manifest.json",
+  "overlays": "/books/test/vmkkyadpw/overlays.json",
+  "thumb": "/books/test/vmkkyadpw/thumb.webp",
+  "pageCount": 78
 }

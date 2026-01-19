@@ -63,7 +63,7 @@ export default function PublishForm({ bookId, slug, title }: Props) {
       <div className="text-sm text-slate-400">Upload a PDF to create a versioned static bundle (webp pages, manifest, overlays, latest.json).</div>
       <input type="file" name="pdf" accept="application/pdf" className="text-sm" />
       <button className="btn" type="submit" disabled={busy}>
-        {busy ? 'Publishing…' : 'Publish'}
+        {busy ? 'Publishing...' : 'Publish'}
       </button>
       {message && <div className="text-sm text-emerald-200">{message}</div>}
     </form>

@@ -96,7 +96,7 @@ export const FlipBookView = forwardRef<FlipBookHandle, Props>(
       bookRef.current?.pageFlip()?.turnToPage?.(page - 1)
     }, [page, ready])
 
-    if (!HTMLFlipBook) return <div className="panel">Loading flip view…</div>
+    if (!HTMLFlipBook) return <div className="panel">Loading flip view...</div>
 
     return (
       <HTMLFlipBook

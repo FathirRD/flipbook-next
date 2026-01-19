@@ -1,3 +1,5 @@
+import fs from 'fs/promises'
+import path from 'path'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
@@ -58,15 +60,14 @@ async function saveBook(formData: FormData) {
   revalidatePath(`/admin/books/${id}`)
 }
 
-async function fetchManifest(url?: string | null) {
-  if (!url) return null
+async function fetchManifest(slug?: string | null, version?: string | null) {
+  if (!slug || !version) return null
   try {
-    const res = await fetch(url, { cache: 'no-store' })
-    if (!res.ok) return null
-    const manifest = (await res.json()) as BookManifest
-    return manifest
+    const manifestPath = path.join(process.cwd(), 'public', 'books', slug, version, 'manifest.json')
+    const raw = await fs.readFile(manifestPath, 'utf-8')
+    return JSON.parse(raw) as BookManifest
   } catch (err) {
-    console.warn('Failed to fetch manifest', err)
+    console.warn('Failed to load manifest from disk', err)
     return null
   }
 }
@@ -82,7 +83,7 @@ export default async function AdminBookDetailPage({
   if (!book) return notFound()
 
   const latest = book.versions.find((v) => v.isLatest) ?? book.versions[0]
-  const manifest = await fetchManifest(latest?.manifestUrl)
+  const manifest = latest ? await fetchManifest(book.slug, latest.version) : null
   const settings = mergeSettings(book.settings)
   const publicUrl = `${process.env.NEXT_PUBLIC_SITE_URL ?? ''}/b/${book.slug}`
   const embedSnippet = `<iframe src="${publicUrl}?mode=flip" style="width:100%;height:100vh;border:0;" allowfullscreen></iframe>`
@@ -180,7 +181,7 @@ export default async function AdminBookDetailPage({
                 <div className="text-sm text-slate-400">Latest published</div>
                 {latest ? (
                   <div className="font-semibold">
-                    {latest.version} · {latest.pageCount} pages
+                    {latest.version} - {latest.pageCount} pages
                   </div>
                 ) : (
                   <div className="text-slate-400">Not published yet</div>

@@ -19,6 +19,6 @@ export type OverlayElement = NormalizedBox & {
   align?: 'left' | 'center' | 'right'
   imageSrc?: string
   payload?: Record<string, unknown>
-  source?: 'pdf' | 'admin'
+  source?: 'pdf' | 'admin' | 'custom'
   enabled?: boolean
 }

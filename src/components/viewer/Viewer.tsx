@@ -26,7 +26,8 @@ export default function Viewer({ slug }: ViewerProps) {
   const [page, setPage] = useState(1)
   const [pendingPage, setPendingPage] = useState('1')
   const [thumbsOpen, setThumbsOpen] = useState(true)
-  const [viewMode, setViewMode] = useState<'reader' | 'flip'>('flip')
+  const envDefaultMode = (process.env.NEXT_PUBLIC_DEFAULT_VIEW_MODE as 'reader' | 'flip') || 'flip'
+  const [viewMode, setViewMode] = useState<'reader' | 'flip'>(envDefaultMode === 'reader' ? 'reader' : 'flip')
   const [activeOverlay, setActiveOverlay] = useState<OverlayElement | null>(null)
   const searchParams = useSearchParams()
   const pathname = usePathname()
@@ -40,8 +41,6 @@ export default function Viewer({ slug }: ViewerProps) {
     let active = true
     setLoading(true)
     setError(null)
-    const desiredMode = searchParams.get('mode') === 'reader' ? 'reader' : 'flip'
-    setViewMode(desiredMode)
 
     loadViewerData(slug)
       .then((payload) => {
@@ -52,6 +51,21 @@ export default function Viewer({ slug }: ViewerProps) {
         setPage(start)
         setPendingPage(String(start))
         payload.manifest.pages.slice(0, 2).forEach((p) => preloadImage(p.src).catch(() => null))
+
+        const resolveMode = () => {
+          const queryMode = searchParams.get('mode')
+          if (queryMode === 'reader' || queryMode === 'flip') return queryMode
+          const stored = typeof window !== 'undefined' ? localStorage.getItem(`viewMode:${payload.slug}`) : null
+          if (stored === 'reader' || stored === 'flip') return stored
+          const prefersReduced =
+            typeof window !== 'undefined' ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : false
+          const smallScreen = typeof window !== 'undefined' ? window.innerWidth < 768 : false
+          if (prefersReduced || smallScreen) return 'reader'
+          if (payload.defaultMode === 'reader' || payload.defaultMode === 'flip') return payload.defaultMode
+          return envDefaultMode === 'reader' ? 'reader' : 'flip'
+        }
+
+        setViewMode(resolveMode())
         setLoading(false)
       })
       .catch((err) => {
@@ -63,7 +77,7 @@ export default function Viewer({ slug }: ViewerProps) {
     return () => {
       active = false
     }
-  }, [slug])
+  }, [slug, searchParams, envDefaultMode])
 
   useEffect(() => {
     if (!data || !pathname) return
@@ -72,7 +86,10 @@ export default function Viewer({ slug }: ViewerProps) {
     if (viewMode === 'flip') {
       params.set('mode', 'flip')
     } else {
-      params.delete('mode')
+      params.set('mode', 'reader')
+    }
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(`viewMode:${data.slug}`, viewMode)
     }
     router.replace(`${pathname}?${params.toString()}`)
   }, [page, viewMode, data, pathname, router, searchParams])
@@ -132,7 +149,7 @@ export default function Viewer({ slug }: ViewerProps) {
 
   const toggleFullscreen = () => (isFullscreen ? exit() : enter())
 
-  if (loading) return <div className="panel">Loading viewer…</div>
+  if (loading) return <div className="panel">Loading viewer...</div>
   if (error) return <div className="panel">Failed to load: {error}</div>
   if (!data || !manifest) return <div className="panel">No book data.</div>
 
@@ -171,7 +188,7 @@ export default function Viewer({ slug }: ViewerProps) {
       <div className="viewer-header panel">
         <div>
           <div className="text-sm text-slate-400">
-            {data.slug} • {data.latestVersion}
+            {data.slug} - {data.latestVersion}
           </div>
           <div className="text-lg font-semibold">{manifest.title}</div>
         </div>
@@ -205,7 +222,7 @@ export default function Viewer({ slug }: ViewerProps) {
             aria-label="Previous page"
             disabled={page === 1}
           >
-            ◀
+            {'<'}
           </button>
           <div className="viewer-page-input">
             <input
@@ -227,7 +244,7 @@ export default function Viewer({ slug }: ViewerProps) {
             aria-label="Next page"
             disabled={page === manifest.pageCount}
           >
-            ▶
+            {'>'}
           </button>
           <button className="btn" type="button" onClick={() => setThumbsOpen((v) => !v)} aria-label="Toggle thumbnails">
             {thumbsOpen ? 'Hide thumbs' : 'Show thumbs'}
@@ -308,8 +325,13 @@ export default function Viewer({ slug }: ViewerProps) {
             {activeOverlay.type === 'link' && activeOverlay.href && (
               <div className="flex items-center justify-between">
                 <div className="text-slate-300 break-all">{activeOverlay.href}</div>
-                <a className="btn" href={activeOverlay.href} target="_blank" rel="noreferrer">
-                  Open
+                <a
+                  className="btn"
+                  href={activeOverlay.href}
+                  target={activeOverlay.href.startsWith('?page=') ? undefined : '_blank'}
+                  rel={activeOverlay.href.startsWith('?page=') ? undefined : 'noreferrer'}
+                >
+                  {activeOverlay.href.startsWith('?page=') ? 'Go to page' : 'Open'}
                 </a>
               </div>
             )}
