@@ -7,6 +7,7 @@ import { Book } from '@prisma/client'
 import { prisma } from '../prisma'
 import { OverlayElement } from '@/modules/overlays/types'
 import { BookManifest, ManifestPage } from '@/modules/publish/types'
+import { TocItem } from '@/modules/books/types'
 import { defaultSettings } from '@/modules/books/data'
 
 const exec = promisify(execCb)
@@ -127,6 +128,48 @@ async function extractLinkOverlays(pdfPath: string) {
   return { overlays, pageWidth, pageHeight, pageCount }
 }
 
+async function extractToc(pdfPath: string): Promise<TocItem[]> {
+  try {
+    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const data = await fs.readFile(pdfPath)
+    const doc = await pdfjs.getDocument({ data }).promise
+    const outline = await doc.getOutline()
+    if (!outline) return []
+
+    const items: TocItem[] = []
+    const walk = async (nodes: any[]) => {
+      for (const node of nodes) {
+        let pageNumber: number | null = null
+        if (node.dest) {
+          const dest = await doc.getDestination(node.dest)
+          const [ref] = dest ?? []
+          if (ref) {
+            const idx = await doc.getPageIndex(ref)
+            pageNumber = idx + 1
+          }
+        } else if (node.url) {
+          pageNumber = 1
+        }
+        if (pageNumber) {
+          items.push({
+            id: node.title ?? `toc-${items.length}`,
+            label: node.title ?? `Page ${pageNumber}`,
+            page: pageNumber,
+          })
+        }
+        if (node.items?.length) {
+          await walk(node.items)
+        }
+      }
+    }
+    await walk(outline)
+    return items
+  } catch (err) {
+    console.warn('Failed to extract TOC', err)
+    return []
+  }
+}
+
 async function getAdminOverlays(bookId: string) {
   const records = await prisma.overlayAdmin.findMany({ where: { bookId, enabled: true } })
   return records.map((ov) => {
@@ -161,6 +204,7 @@ export async function publishPdfToStatic(book: Book, file: File) {
   await fs.writeFile(tmpPdf, pdfBuffer)
 
   const { overlays: pdfOverlays, pageWidth, pageHeight } = await extractLinkOverlays(tmpPdf)
+  const toc = await extractToc(tmpPdf)
   const adminOverlays = await getAdminOverlays(book.id)
   const renderResult = await renderPages(tmpPdf, versionDir, book.slug, version)
 
@@ -174,7 +218,7 @@ export async function publishPdfToStatic(book: Book, file: File) {
     createdAt: new Date().toISOString(),
     thumb: renderResult.thumb,
     pages: renderResult.pages.map((p) => ({ ...p, width: pageWidth || 1200, height: pageHeight || 1600 })),
-    toc: [],
+    toc,
   }
 
   const manifestPath = path.join(versionDir, 'manifest.json')

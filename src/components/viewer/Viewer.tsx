@@ -26,7 +26,7 @@ export default function Viewer({ slug }: ViewerProps) {
   const [page, setPage] = useState(1)
   const [pendingPage, setPendingPage] = useState('1')
   const [thumbsOpen, setThumbsOpen] = useState(true)
-  const [viewMode, setViewMode] = useState<'reader' | 'flip'>('reader')
+  const [viewMode, setViewMode] = useState<'reader' | 'flip'>('flip')
   const [activeOverlay, setActiveOverlay] = useState<OverlayElement | null>(null)
   const searchParams = useSearchParams()
   const pathname = usePathname()
@@ -40,7 +40,7 @@ export default function Viewer({ slug }: ViewerProps) {
     let active = true
     setLoading(true)
     setError(null)
-    const desiredMode = searchParams.get('mode') === 'flip' ? 'flip' : 'reader'
+    const desiredMode = searchParams.get('mode') === 'reader' ? 'reader' : 'flip'
     setViewMode(desiredMode)
 
     loadViewerData(slug)

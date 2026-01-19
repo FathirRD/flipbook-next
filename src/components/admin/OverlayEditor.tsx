@@ -1,40 +1,65 @@
  'use client'
 
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { OverlayElement } from '@/modules/overlays/types'
 import { ManifestPage } from '@/modules/publish/types'
 
-type OverlayAdmin = {
+type Props = {
+  bookId: string
+  slug: string
+  version: string
+  pages: ManifestPage[]
+}
+
+type DraftRect = { x: number; y: number; w: number; h: number } | null
+
+type OverlayItem = {
   id: string
   page: number
   x: number
   y: number
   w: number
   h: number
-  type: string
-  payload?: any
-  enabled: boolean
+  href: string
+  title?: string
 }
 
-type Props = {
-  bookId: string
-  pages: ManifestPage[]
-  initial: OverlayAdmin[]
-}
-
-type DraftRect = { x: number; y: number; w: number; h: number } | null
-
-export default function OverlayEditor({ bookId, pages, initial }: Props) {
+export default function OverlayEditor({ bookId, slug, version, pages }: Props) {
   const [page, setPage] = useState(1)
-  const [overlays, setOverlays] = useState<OverlayAdmin[]>(initial)
+  const [overlays, setOverlays] = useState<OverlayItem[]>([])
   const [modal, setModal] = useState<{ rect: DraftRect } | null>(null)
-  const [form, setForm] = useState({ type: 'link', href: '', title: '', body: '', imageSrc: '' })
+  const [form, setForm] = useState({ href: '', title: '' })
   const containerRef = useRef<HTMLDivElement>(null)
   const draftRef = useRef<DraftRect>(null)
-  const [uploading, setUploading] = useState(false)
+  const [dragging, setDragging] = useState<{ id: string; mode: 'move' | 'resize'; startX: number; startY: number; orig: OverlayItem } | null>(null)
+  const [loading, setLoading] = useState(true)
 
   const currentPage = pages.find((p) => p.index === page)
   const pageOverlays = overlays.filter((o) => o.page === page)
+
+  useEffect(() => {
+    setLoading(true)
+    fetch(`/books/${slug}/${version}/overlays.custom.json`)
+      .then((res) => (res.ok ? res.json() : []))
+      .then((json) => {
+        if (Array.isArray(json)) {
+          setOverlays(
+            json.map((o: any) => ({
+              id: o.id || `${Date.now()}-${Math.random()}`,
+              page: o.page,
+              x: o.x,
+              y: o.y,
+              w: o.w,
+              h: o.h,
+              href: o.href ?? '',
+              title: o.title ?? '',
+            }))
+          )
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false))
+  }, [slug, version])
 
   const startDraw = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!containerRef.current) return
@@ -66,6 +91,43 @@ export default function OverlayEditor({ bookId, pages, initial }: Props) {
     draftRef.current = null
   }
 
+  useEffect(() => {
+    const onMoveDoc = (e: MouseEvent) => {
+      if (!dragging || !containerRef.current) return
+      const rect = containerRef.current.getBoundingClientRect()
+      const curX = (e.clientX - rect.left) / rect.width
+      const curY = (e.clientY - rect.top) / rect.height
+      setOverlays((prev) =>
+        prev.map((ov) => {
+          if (ov.id !== dragging.id) return ov
+          if (dragging.mode === 'move') {
+            const dx = curX - dragging.startX
+            const dy = curY - dragging.startY
+            return {
+              ...ov,
+              x: Math.max(0, Math.min(1 - ov.w, dragging.orig.x + dx)),
+              y: Math.max(0, Math.min(1 - ov.h, dragging.orig.y + dy)),
+            }
+          }
+          const newW = Math.max(0.02, dragging.orig.w + (curX - dragging.startX))
+          const newH = Math.max(0.02, dragging.orig.h + (curY - dragging.startY))
+          return {
+            ...ov,
+            w: Math.min(1 - ov.x, newW),
+            h: Math.min(1 - ov.y, newH),
+          }
+        })
+      )
+    }
+    const onUp = () => setDragging(null)
+    window.addEventListener('mousemove', onMoveDoc)
+    window.addEventListener('mouseup', onUp)
+    return () => {
+      window.removeEventListener('mousemove', onMoveDoc)
+      window.removeEventListener('mouseup', onUp)
+    }
+  }, [dragging])
+
   const createOverlay = async () => {
     if (!modal?.rect) return
     const rect = modal.rect
@@ -76,64 +138,31 @@ export default function OverlayEditor({ bookId, pages, initial }: Props) {
       h: Math.max(0, Math.min(1, rect.h)),
     }
 
-    const payload =
-      form.type === 'link'
-        ? { href: form.href, title: form.title }
-        : form.type === 'text'
-        ? { title: form.title, body: form.body }
-        : { imageSrc: form.imageSrc, title: form.title }
+    const payload = { href: form.href, title: form.title }
 
-    const res = await fetch('/api/admin/overlays', {
+    const overlay: OverlayItem = {
+      id: `${Date.now()}-${Math.random()}`,
+      page,
+      ...clamped,
+      href: payload.href ?? '',
+      title: payload.title ?? '',
+    }
+    setOverlays((prev) => [...prev, overlay])
+    setModal(null)
+    setForm({ href: '', title: '' })
+  }
+
+  const deleteOverlay = (id: string) => setOverlays((prev) => prev.filter((o) => o.id !== id))
+
+  const saveToFile = async () => {
+    await fetch('/api/admin/overlays/custom', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        bookId,
-        page,
-        ...clamped,
-        type: form.type,
-        payload,
-        enabled: true,
-      }),
+      body: JSON.stringify({ slug, version, overlays }),
     })
-    const json = await res.json()
-    if (json.ok) {
-      setOverlays((prev) => [...prev, { ...json.overlay, payload }])
-      setModal(null)
-      setForm({ type: 'link', href: '', title: '', body: '', imageSrc: '' })
-    }
   }
 
-  const toggleOverlay = async (id: string, enabled: boolean) => {
-    await fetch('/api/admin/overlays', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id, enabled }),
-    })
-    setOverlays((prev) => prev.map((o) => (o.id === id ? { ...o, enabled } : o)))
-  }
-
-  const deleteOverlay = async (id: string) => {
-    await fetch(`/api/admin/overlays?id=${id}`, { method: 'DELETE' })
-    setOverlays((prev) => prev.filter((o) => o.id !== id))
-  }
-
-  const uploadImage = async (file: File) => {
-    const formData = new FormData()
-    formData.append('file', file)
-    formData.append('bookId', bookId)
-    setUploading(true)
-    try {
-      const res = await fetch('/api/admin/upload', { method: 'POST', body: formData })
-      const json = await res.json()
-      if (json.ok) setForm((p) => ({ ...p, imageSrc: json.url }))
-    } finally {
-      setUploading(false)
-    }
-  }
-
-  if (!currentPage) {
-    return <div className="panel">No manifest/pages available for overlays.</div>
-  }
+  if (!currentPage) return <div className="panel">No manifest/pages available for overlays.</div>
 
   return (
     <div className="grid gap-3 md:grid-cols-[2fr_1fr]">
@@ -154,7 +183,11 @@ export default function OverlayEditor({ bookId, pages, initial }: Props) {
             ))}
           </select>
           <span className="text-sm text-slate-500">{pageOverlays.length} overlays</span>
+          <button className="btn ml-auto" type="button" onClick={saveToFile}>
+            Save overlays
+          </button>
         </div>
+        {loading && <div className="text-sm text-slate-400">Loading existing overlays…</div>}
         <div
           ref={containerRef}
           className="relative overflow-hidden rounded-xl border border-slate-800 bg-slate-900"
@@ -165,30 +198,37 @@ export default function OverlayEditor({ bookId, pages, initial }: Props) {
         >
           <img src={currentPage.src} alt={`Page ${page}`} className="h-full w-full object-contain" draggable={false} />
           {pageOverlays.map((ov) => (
-            <button
-              key={ov.id}
-              type="button"
-              className={`absolute border ${ov.enabled ? 'border-emerald-400/80 bg-emerald-300/10' : 'border-slate-700 bg-slate-700/40'}`}
-              style={{
-                left: `${ov.x * 100}%`,
-                top: `${ov.y * 100}%`,
-                width: `${ov.w * 100}%`,
-                height: `${ov.h * 100}%`,
-              }}
-              onClick={(e) => {
+          <div
+            key={ov.id}
+            className="absolute border border-emerald-400/80 bg-emerald-300/10"
+            style={{
+              left: `${ov.x * 100}%`,
+              top: `${ov.y * 100}%`,
+              width: `${ov.w * 100}%`,
+              height: `${ov.h * 100}%`,
+            }}
+            onMouseDown={(e) => {
+              e.stopPropagation()
+              const rect = containerRef.current?.getBoundingClientRect()
+              if (!rect) return
+              const startX = (e.clientX - rect.left) / rect.width
+              const startY = (e.clientY - rect.top) / rect.height
+              setDragging({ id: ov.id, mode: 'move', startX, startY, orig: ov })
+            }}
+          >
+            <div
+              className="absolute right-0 bottom-0 h-3 w-3 bg-emerald-400 cursor-se-resize"
+              onMouseDown={(e) => {
                 e.stopPropagation()
-                setModal({ rect: { x: ov.x, y: ov.y, w: ov.w, h: ov.h } })
-                setForm({
-                  type: ov.type,
-                  href: ov.payload?.href ?? '',
-                  title: ov.payload?.title ?? '',
-                  body: ov.payload?.body ?? '',
-                  imageSrc: ov.payload?.imageSrc ?? '',
-                })
+                const rect = containerRef.current?.getBoundingClientRect()
+                if (!rect) return
+                const startX = (e.clientX - rect.left) / rect.width
+                const startY = (e.clientY - rect.top) / rect.height
+                setDragging({ id: ov.id, mode: 'resize', startX, startY, orig: ov })
               }}
-              title={ov.type}
             />
-          ))}
+          </div>
+        ))}
         </div>
         <div className="text-xs text-slate-500">Click and drag on the preview to draw a hotspot. Release to open the overlay modal.</div>
       </div>
@@ -196,29 +236,22 @@ export default function OverlayEditor({ bookId, pages, initial }: Props) {
       <div className="panel space-y-3">
         <div className="text-sm text-slate-400">Overlays on this page</div>
         <div className="space-y-2 max-h-[420px] overflow-auto pr-1">
-          {pageOverlays.map((ov) => (
-            <div key={ov.id} className="rounded-xl border border-slate-800 p-3 bg-slate-900/60 space-y-2">
-              <div className="flex items-center justify-between text-sm">
-                <div className="font-semibold capitalize">{ov.type}</div>
-                <label className="flex items-center gap-2 text-xs text-slate-400">
-                  <input type="checkbox" checked={ov.enabled} onChange={(e) => toggleOverlay(ov.id, e.target.checked)} />
-                  Enabled
-                </label>
-              </div>
-              {ov.payload?.href && <div className="text-xs text-slate-300 truncate">Link: {ov.payload.href}</div>}
-              {ov.payload?.title && <div className="text-xs text-slate-300">Title: {ov.payload.title}</div>}
-              {ov.payload?.body && <div className="text-xs text-slate-300 line-clamp-2">Text: {ov.payload.body}</div>}
-              {ov.payload?.imageSrc && (
-                <div className="text-xs text-slate-300">
-                  Image: <span className="break-all">{ov.payload.imageSrc}</span>
-                </div>
-              )}
-              <button className="btn" type="button" onClick={() => deleteOverlay(ov.id)}>
-                Delete
-              </button>
-            </div>
-          ))}
-          {pageOverlays.length === 0 && <div className="text-sm text-slate-500">No overlays yet on this page.</div>}
+      {pageOverlays.map((ov) => (
+        <div key={ov.id} className="rounded-xl border border-slate-800 p-3 bg-slate-900/60 space-y-2">
+          <div className="flex items-center justify-between text-sm">
+            <div className="font-semibold">Link</div>
+            <button className="btn" type="button" onClick={() => deleteOverlay(ov.id)}>
+              Delete
+            </button>
+          </div>
+          {ov.href && <div className="text-xs text-slate-300 truncate">URL: {ov.href}</div>}
+          {ov.title && <div className="text-xs text-slate-300">Title: {ov.title}</div>}
+          <div className="text-xs text-slate-500">
+            x:{ov.x.toFixed(2)} y:{ov.y.toFixed(2)} w:{ov.w.toFixed(2)} h:{ov.h.toFixed(2)}
+          </div>
+        </div>
+      ))}
+      {pageOverlays.length === 0 && <div className="text-sm text-slate-500">No overlays yet on this page.</div>}
         </div>
       </div>
 
@@ -233,57 +266,13 @@ export default function OverlayEditor({ bookId, pages, initial }: Props) {
             </div>
             <div className="grid gap-2">
               <label className="space-y-1">
-                <div className="text-sm text-slate-400">Type</div>
-                <select className="input w-full" value={form.type} onChange={(e) => setForm((p) => ({ ...p, type: e.target.value }))}>
-                  <option value="link">Link</option>
-                  <option value="text">Text</option>
-                  <option value="image">Image</option>
-                </select>
+                <div className="text-sm text-slate-400">URL</div>
+                <input className="input w-full" value={form.href} onChange={(e) => setForm((p) => ({ ...p, href: e.target.value }))} />
               </label>
-              {form.type === 'link' && (
-                <>
-                  <label className="space-y-1">
-                    <div className="text-sm text-slate-400">URL</div>
-                    <input className="input w-full" value={form.href} onChange={(e) => setForm((p) => ({ ...p, href: e.target.value }))} />
-                  </label>
-                  <label className="space-y-1">
-                    <div className="text-sm text-slate-400">Title (optional)</div>
-                    <input className="input w-full" value={form.title} onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))} />
-                  </label>
-                </>
-              )}
-              {form.type === 'text' && (
-                <>
-                  <label className="space-y-1">
-                    <div className="text-sm text-slate-400">Title</div>
-                    <input className="input w-full" value={form.title} onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))} />
-                  </label>
-                  <label className="space-y-1">
-                    <div className="text-sm text-slate-400">Body</div>
-                    <textarea className="input w-full" rows={3} value={form.body} onChange={(e) => setForm((p) => ({ ...p, body: e.target.value }))} />
-                  </label>
-                </>
-              )}
-              {form.type === 'image' && (
-                <>
-                  <label className="space-y-1">
-                    <div className="text-sm text-slate-400">Image URL</div>
-                    <input className="input w-full" value={form.imageSrc} onChange={(e) => setForm((p) => ({ ...p, imageSrc: e.target.value }))} />
-                  </label>
-                  <label className="space-y-1">
-                    <div className="text-sm text-slate-400">Upload image</div>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0]
-                        if (file) uploadImage(file)
-                      }}
-                    />
-                    {uploading && <div className="text-xs text-slate-400">Uploading…</div>}
-                  </label>
-                </>
-              )}
+              <label className="space-y-1">
+                <div className="text-sm text-slate-400">Title (optional)</div>
+                <input className="input w-full" value={form.title} onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))} />
+              </label>
             </div>
             <div className="flex justify-end gap-2">
               <button className="btn" type="button" onClick={createOverlay}>

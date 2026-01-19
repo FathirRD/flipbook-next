@@ -20,6 +20,7 @@ model Book {
   id        String        @id @default(cuid())
   title     String
   slug      String        @unique
+  defaultMode String      @default("flip")
   status    String        @default("draft")
   settings  String?
   createdAt DateTime       @default(now())

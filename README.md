@@ -6,7 +6,7 @@ Next.js App Router + Tailwind + Prisma (SQLite) with a static-first viewer. Admi
 
 - `npm install`
 - External deps: `pdftoppm` (poppler) and `cwebp` (or ImageMagick `magick` CLI) available on the server for publish.
-- `npx prisma generate` (done) and `npx prisma db push` (creates `prisma/dev.db`; may need Node 20 if schema engine errors on Win/Node 22)
+- `npx prisma generate` and `npx prisma db push` (creates `prisma/dev.db`; may need Node 20 if schema engine errors on Win/Node 22)
 - `npm run dev`
 
 ## Repository layout
@@ -14,9 +14,9 @@ Next.js App Router + Tailwind + Prisma (SQLite) with a static-first viewer. Admi
 - `public/books/{slug}/latest.json` → `{version, manifest, overlays, thumb, pageCount}`
 - `public/books/{slug}/{version}/manifest.json` → page metadata (webp URLs, dimensions, toc)
 - `public/books/{slug}/{version}/overlays.json` → normalized overlay boxes (`0..1` coords)
-- `src/app/b/[slug]/page.tsx` + `src/components/viewer/Viewer.tsx` → static-only runtime (fit/width/height, zoom, thumbnails, fullscreen, lazy load, deep-link \`?page=\`)
+- `src/app/b/[slug]/page.tsx` + `src/components/viewer/Viewer.tsx` → static-only runtime (default flip mode + reader fallback; fit/width/height, zoom, thumbnails, fullscreen, lazy load, deep-link `?page=` / `?mode=`)
 - `src/app/admin/books/*` → admin list/create/edit + publish form (uploads PDF to `/api/publish`)
-- `src/app/api/publish/route.ts` + `src/lib/publish/pipeline.ts` → pdftoppm → png → cwebp; pdfjs-dist for link overlays; writes manifest/overlays/latest.json and updates Prisma
+- `src/app/api/publish/route.ts` + `src/lib/publish/pipeline.ts` → pdftoppm → png → cwebp; pdfjs-dist for link overlays + TOC extraction; merges admin overlays; writes manifest/overlays/latest.json and updates Prisma
 - `prisma/schema.prisma` → users, books, book_versions, overlays, toc, audit_logs
 - Overlays: `/admin/books/[id]?tab=overlays` lets you draw hotspots on pages (uses latest manifest), stores them in `overlayAdmin`, merges with PDF link annotations on publish into `overlays.json`.
 
@@ -40,4 +40,4 @@ Next.js App Router + Tailwind + Prisma (SQLite) with a static-first viewer. Admi
 
 ## Demo bundle
 
-A sample bundle lives at `public/books/demo-magazine/v1` with `public/books/demo-magazine/latest.json`. Open `/b/demo-magazine` to verify the viewer.
+A sample bundle lives at `public/books/demo-magazine/v1` with `public/books/demo-magazine/latest.json`. Open `/b/demo-magazine` to verify the viewer. A demo PDF for QA is available at `public/books/demo.pdf`.

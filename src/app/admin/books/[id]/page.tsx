@@ -34,6 +34,7 @@ async function saveBook(formData: FormData) {
   const id = String(formData.get('id') ?? '')
   const title = String(formData.get('title') ?? '').trim()
   const slug = String(formData.get('slug') ?? '').trim()
+  const defaultMode = (formData.get('defaultMode') as string) || 'flip'
   const allowDownload = formData.get('allowDownload') === 'on'
   const fitMode = (formData.get('fitMode') as string) || 'page'
 
@@ -49,6 +50,7 @@ async function saveBook(formData: FormData) {
     data: {
       title,
       slug,
+      defaultMode,
       settings: JSON.stringify(settings),
     },
   })
@@ -83,24 +85,8 @@ export default async function AdminBookDetailPage({
   const manifest = await fetchManifest(latest?.manifestUrl)
   const settings = mergeSettings(book.settings)
   const publicUrl = `${process.env.NEXT_PUBLIC_SITE_URL ?? ''}/b/${book.slug}`
-  const embedSnippet = `<iframe src="${publicUrl}" style="width:100%;height:100vh;border:0;" allowfullscreen></iframe>`
+  const embedSnippet = `<iframe src="${publicUrl}?mode=flip" style="width:100%;height:100vh;border:0;" allowfullscreen></iframe>`
   const tab = (typeof searchParams?.tab === 'string' ? searchParams?.tab : 'details') ?? 'details'
-
-  const overlays = await prisma.overlayAdmin.findMany({
-    where: { bookId: book.id },
-    orderBy: { createdAt: 'desc' },
-  })
-  const overlaysParsed = overlays.map((ov) => ({
-    id: ov.id,
-    page: ov.page,
-    x: ov.x,
-    y: ov.y,
-    w: ov.w,
-    h: ov.h,
-    type: ov.type,
-    payload: ov.payload ? JSON.parse(ov.payload) : undefined,
-    enabled: ov.enabled,
-  }))
 
   const tabs = [
     { id: 'details', label: 'Details' },
@@ -152,6 +138,13 @@ export default async function AdminBookDetailPage({
               <input type="checkbox" name="allowDownload" defaultChecked={settings.controls.allowDownload} />
             </label>
             <label className="space-y-1">
+              <div className="text-sm text-slate-400">Default viewer mode</div>
+              <select name="defaultMode" defaultValue={book.defaultMode ?? 'flip'} className="input w-full">
+                <option value="flip">Flip (default)</option>
+                <option value="reader">Reader</option>
+              </select>
+            </label>
+            <label className="space-y-1">
               <div className="text-sm text-slate-400">Fit mode default</div>
               <select name="fitMode" defaultValue={settings.controls.fitMode} className="input w-full">
                 <option value="page">Fit page</option>
@@ -170,8 +163,8 @@ export default async function AdminBookDetailPage({
         <div className="space-y-3">
           <div className="panel">
             <div className="text-sm text-slate-400 mb-2">Overlay editor</div>
-            {manifest ? (
-              <OverlayEditor bookId={book.id} pages={manifest.pages} initial={overlaysParsed} />
+            {manifest && latest ? (
+              <OverlayEditor bookId={book.id} slug={book.slug} version={latest.version} pages={manifest.pages} />
             ) : (
               <div className="text-sm text-slate-400">Publish once to create a manifest before adding overlays.</div>
             )}
